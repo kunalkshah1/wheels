@@ -451,6 +451,19 @@ class Index(unittest.TestCase):
         project = (site / "simple/tiktoken/index.html").read_text(encoding="utf-8")
         self.assertEqual(project.count("releases/download/gap-wheels/tiktoken-0.14.0-cp314-cp314-win_arm64.whl"), 1)
 
+    def test_the_page_has_the_shared_header_and_footer_and_their_stylesheet(self):
+        site = self.build([wheel()])
+        page = (site / "index.html").read_text(encoding="utf-8")
+        self.assertEqual((site / "brand.css").read_bytes(), build_gap_index.BRAND_CSS.read_bytes())
+        self.assertIn('<link rel="stylesheet" href="brand.css">\n  <link rel="stylesheet" href="/tracker/style.css">', page)
+        self.assertTrue(page.split("<body>\n", 1)[1].startswith(build_gap_index.SITE_HEADER))
+        self.assertIn('<a href="/wheels/" aria-current="page">Gap wheels</a>', page)
+        self.assertEqual(page.count("aria-current="), 1)
+        self.assertIn('<header class="wrap" id="page_content">', page)  # the skip link's target
+        self.assertIn(f"</main>\n{build_gap_index.SITE_FOOTER}\n</body>", page)
+        self.assertIn('<a href="https://github.com/wheelgap/wheels">Source on GitHub</a>', page)
+        self.assertNotIn("<script", page)
+
     def test_one_projects_yank_reason_doesnt_leak_into_an_others_page(self):
         # tiktok sorts before tiktoken, so tiktok's yank reason used to mark tiktoken's link data-yanked.
         site = self.build(

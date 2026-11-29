@@ -11,7 +11,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["data/**", "scripts/build_gap_index.py", ".github/workflows/pages.yml"]
+    paths: ["data/**", "scripts/build_gap_index.py", "site/**", ".github/workflows/pages.yml"]
   schedule:
     - cron: "41 * * * *"
   workflow_dispatch:

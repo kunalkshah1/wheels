@@ -8,7 +8,8 @@ anchor, #<project>, and say who asked for it when data/gap-wheel-requests.json n
 wheel built with a library recipe bundles) and
 <site>/data/gap-wheels.json (the transparency record), <site>/data/status.json (the current installability
 state of each recorded wheel) and <site>/feed.xml (an Atom feed of the wheels in the index, newest first). gap_wheels.py publish writes the raw JSON. Plain HTML, no JavaScript. The site is
-wheelgap.github.io/wheels/; it shares wheelgap.github.io with the tracker, whose stylesheet it uses.
+wheelgap.github.io/wheels/; it shares wheelgap.github.io with the tracker, whose stylesheet it uses, and copies
+site/brand.css (the header and footer every wheelgap site shares) to <site>/brand.css.
 
 Each project page lists every file PyPI lists for that project (read from PyPI's JSON simple API, linked to
 files.pythonhosted.org with PyPI's sha256, requires-python, yanked and core-metadata) plus our gap wheels (linked to
@@ -53,6 +54,38 @@ OPT_OUT_URL = (
     "https://github.com/wheelgap/wheels/issues/new?title=Opt-out%3A%20PROJECT"
     "&body=Please%20stop%20publishing%20gap%20wheels%20for%20PROJECT."
 )
+# The header and footer every wheelgap site shares (wheelgap.github.io, the tracker, the docs and this page), styled by
+# site/brand.css, which the build copies next to the page. A copy of wheelgap/tracker's
+# scripts/build_campaigns.py site_bar("wheels") and footer(): change them there first, then here.
+BRAND_CSS = Path(__file__).resolve().parent.parent / "site" / "brand.css"
+SITE_HEADER = """  <a class="wg-skip" href="#page_content">Skip to content</a>
+  <header class="wg-header">
+    <div class="wg-bar">
+      <a class="wg-brand" href="/" aria-label="wheelgap home"><svg class="wg-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+      <nav class="wg-nav" aria-label="wheelgap">
+        <a href="/tracker/check/">Check a repo</a>
+        <a href="/tracker/">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/" aria-current="page">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+    </div>
+  </header>"""
+SITE_FOOTER = """  <footer class="wg-footer">
+    <div class="wg-footer-inner">
+      <nav class="wg-footer-nav" aria-label="wheelgap sites">
+        <a class="wg-brand" href="/"><svg class="wg-mark" viewBox="0 0 64 64" width="20" height="20" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+        <a href="/tracker/check/">Check a repo</a>
+        <a href="/tracker/">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+      <p class="wg-footer-meta"><a href="https://github.com/wheelgap/wheels">Source on GitHub</a> · each wheel is under its package&#x27;s own licence</p>
+    </div>
+  </footer>"""
 # The public form for a wheel that doesn't install, import or run (.github/ISSUE_TEMPLATE/broken-wheel.yml), and
 # GitHub's private report for one that looks unsafe (SECURITY.md).
 BROKEN_WHEEL_URL = "https://github.com/wheelgap/wheels/issues/new?template=broken-wheel.yml"
@@ -513,12 +546,14 @@ def human_page(
   <title>Gap wheels · wheelgap tracker</title>
   <meta name="description" content="{e(summary)}">
   <link rel="canonical" href="{e(BASE_URL)}">
+  <link rel="stylesheet" href="brand.css">
   <link rel="stylesheet" href="/tracker/style.css">
   <link rel="icon" href="/tracker/favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="application/atom+xml" href="feed.xml" title="New gap wheels">
 </head>
 <body>
-  <header class="wrap">
+{SITE_HEADER}
+  <header class="wrap" id="page_content">
     <p class="eyebrow"><a href="/tracker/">wheelgap tracker</a> · <a href="https://github.com/wheelgap/wheels">source and threat model</a></p>
     <h1>Gap wheels</h1>
     <p class="lede">Some popular Python packages don't have a wheel on PyPI yet for Windows on ARM, for free-threaded Python 3.14t, for Alpine Linux on ARM or for Python 3.15. When that happens pip tries to build them from source, which needs Rust or a C compiler and often fails. These are the missing wheels. {count} so far.</p>
@@ -579,6 +614,7 @@ tokenizers = {{ index = "wheelgap" }}</code></pre>
       <h2 id="published_wheels">Published wheels</h2>
 {table}    </section>
   </main>
+{SITE_FOOTER}
 </body>
 </html>
 """
@@ -640,6 +676,7 @@ def build(
         (simple / project / "index.html").write_text(simple_page(f"Links for {project}", links), encoding="utf-8")
     requests = read_requests(index_path.parent / "gap-wheel-requests.json")
     (site / "index.html").write_text(human_page(by_project, gone, requests, yanked), encoding="utf-8")
+    (site / "brand.css").write_bytes(BRAND_CSS.read_bytes())
     (site / "data").mkdir(exist_ok=True)
     (site / "data" / "gap-wheels.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
     # Each status is set where build() decides it, never parsed back out of `gone`'s text. `usable` doesn't check
