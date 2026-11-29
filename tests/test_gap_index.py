@@ -493,6 +493,7 @@ class Index(unittest.TestCase):
         # On a phone the table squeezed the command to a few characters a line, so every row was ~340px tall.
         page = (self.build([wheel()]) / "index.html").read_text(encoding="utf-8")
         self.assertIn(".matrix td.install { min-width: 18em; }", page)
+        self.assertIn("@media (max-width: 719px) {\n      .matrix td:nth-child(2), .matrix td:nth-child(3), .matrix td:nth-child(4) { white-space: nowrap; }", page)
         row = page.split('<tr id="tiktoken">', 1)[1].split("</tr>", 1)[0]
         self.assertIn('<td class="install"><code>pip install --extra-index-url', row)
 
