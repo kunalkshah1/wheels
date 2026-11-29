@@ -578,8 +578,11 @@ def human_page(
     /* The install command's column keeps room for the command in a few lines; without it, on a phone the table
        squeezed it to a few characters a line and every row was hundreds of pixels tall. */
     .matrix td.install {{ min-width: 18em; }}
-    /* Version, target and date stay on one line (a date split at its hyphen reads badly); the table scrolls sideways. */
-    .matrix td:nth-child(2), .matrix td:nth-child(3), .matrix td:nth-child(4) {{ white-space: nowrap; }}
+    /* On a phone, version, target and date stay on one line (a date split at its hyphen reads badly); the table
+       scrolls sideways there anyway. Wider screens keep the table inside the column. */
+    @media (max-width: 719px) {{
+      .matrix td:nth-child(2), .matrix td:nth-child(3), .matrix td:nth-child(4) {{ white-space: nowrap; }}
+    }}
   </style>
   <link rel="icon" href="/tracker/favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="application/atom+xml" href="feed.xml" title="New gap wheels">
