@@ -1,3 +1,4 @@
+import hashlib
 import html
 import http.client
 import json
@@ -372,7 +373,7 @@ class Index(unittest.TestCase):
         page = (self.build([wheel()], {"tiktoken": [pypi_file(filename)]}) / "index.html").read_text()
         row = page.split('<tr id="tiktoken">', 1)[1].split("</tr>", 1)[0]
         self.assertIn("withdrawn: PyPI has its own now", row)
-        self.assertIn("<td></td>", row)
+        self.assertIn('<td class="install"></td>', row)
         self.assertNotIn("pip install", row)
 
     def test_the_page_says_the_wheels_are_unofficial_and_where_to_report(self):
@@ -455,7 +456,11 @@ class Index(unittest.TestCase):
         site = self.build([wheel()])
         page = (site / "index.html").read_text(encoding="utf-8")
         self.assertEqual((site / "brand.css").read_bytes(), build_gap_index.BRAND_CSS.read_bytes())
-        self.assertIn('<link rel="stylesheet" href="brand.css">\n  <link rel="stylesheet" href="/tracker/style.css">', page)
+        brand = hashlib.sha256(build_gap_index.BRAND_CSS.read_bytes()).hexdigest()[:10]
+        # Without the tracker's stylesheet (it couldn't be read), the page links it without a version.
+        self.assertIn(
+            f'<link rel="stylesheet" href="brand.css?v={brand}">\n  <link rel="stylesheet" href="/tracker/style.css">', page
+        )
         self.assertTrue(page.split("<body>\n", 1)[1].startswith(build_gap_index.SITE_HEADER))
         self.assertIn('<a href="/wheels/" aria-current="page">Gap wheels</a>', page)
         self.assertEqual(page.count("aria-current="), 1)
@@ -463,6 +468,33 @@ class Index(unittest.TestCase):
         self.assertIn(f"</main>\n{build_gap_index.SITE_FOOTER}\n</body>", page)
         self.assertIn('<a href="https://github.com/wheelgap/wheels">Source on GitHub</a>', page)
         self.assertNotIn("<script", page)
+
+    def test_the_stylesheets_are_linked_with_the_hash_of_what_is_served(self):
+        # A changed stylesheet gets a new URL, so a browser never pairs the page with an old cached copy of it.
+        css = b".matrix { color: red }\n"
+        site = self.build([wheel()], tracker_css=css)
+        page = (site / "index.html").read_text(encoding="utf-8")
+        served = (site / "brand.css").read_bytes()
+        self.assertIn(f'href="brand.css?v={hashlib.sha256(served).hexdigest()[:10]}"', page)
+        self.assertIn(f'href="/tracker/style.css?v={hashlib.sha256(css).hexdigest()[:10]}"', page)
+        other = (self.build([wheel()], tracker_css=css + b"/**/") / "index.html").read_text(encoding="utf-8")
+        self.assertNotEqual(re.search(r"style\.css\?v=(\w+)", page)[1], re.search(r"style\.css\?v=(\w+)", other)[1])
+
+    def test_main_reads_the_trackers_stylesheet_and_builds_without_it(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"a{}"
+        with mock.patch("urllib.request.urlopen", return_value=response) as urlopen:
+            self.assertEqual(build_gap_index.fetch_tracker_css(), b"a{}")
+        self.assertEqual(urlopen.call_args.args[0].full_url, "https://wheelgap.github.io/tracker/style.css")
+        with mock.patch("urllib.request.urlopen", side_effect=OSError("offline")):
+            self.assertIsNone(build_gap_index.fetch_tracker_css())
+
+    def test_the_install_column_keeps_room_for_the_command(self):
+        # On a phone the table squeezed the command to a few characters a line, so every row was ~340px tall.
+        page = (self.build([wheel()]) / "index.html").read_text(encoding="utf-8")
+        self.assertIn(".matrix td.install { min-width: 18em; }", page)
+        row = page.split('<tr id="tiktoken">', 1)[1].split("</tr>", 1)[0]
+        self.assertIn('<td class="install"><code>pip install --extra-index-url', row)
 
     def test_one_projects_yank_reason_doesnt_leak_into_an_others_page(self):
         # tiktok sorts before tiktoken, so tiktok's yank reason used to mark tiktoken's link data-yanked.
