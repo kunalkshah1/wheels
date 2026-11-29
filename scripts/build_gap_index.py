@@ -572,7 +572,7 @@ def human_page(
         <summary><h3>With pip</h3></summary>
       <p>Add this index next to PyPI:</p>
       <pre><code>pip install --extra-index-url {e(INDEX_URL)} PACKAGE</code></pre>
-      <p>Where PyPI is pip's other index, pip still gets everything else from PyPI, and only takes a wheel from here when PyPI doesn't have one for your machine. pip treats every index alike, so do this only if the packages below come from PyPI: not if a private index (set in <code>pip.conf</code>, say) has packages of the same names.</p>
+      <p>Where PyPI is pip's other index, pip still gets everything else from PyPI, and only takes a wheel from here when PyPI doesn't have one for your machine. pip treats every index alike, so do this only if the packages in the table come from PyPI: not if a private index (set in <code>pip.conf</code>, say) has packages of the same names.</p>
       <p>If your requirements file pins hashes (<code>--require-hashes</code>), add the wheel's hash to the package's existing requirement line, or pip won't use the wheel: <code>--hash=sha256:…</code>, with the wheel's full sha256, after the hashes the line has (inside its <code>\\</code>-continued block, if it has one), keeping them. On a line of its own, a second requirement for the same package, pip won't use it. The full sha256 is in <a href="data/status.json">status.json</a>, as the <code>sha256</code> of the row whose <code>wheel</code> is the file name. The table above shows only its first 12 characters.</p>
       </details>
       <details class="fold" id="use_uv">

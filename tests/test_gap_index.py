@@ -635,8 +635,9 @@ class Index(unittest.TestCase):
         how = page.split("<h2>How to use it</h2>", 1)[1].split("</section>", 1)[0]
         text = html.unescape(re.sub(r"<[^>]+>", "", how))
         index = "https://wheelgap.github.io/wheels/simple/"
-        # 1. A private index (PIP_CAVEAT).
-        self.assertIn("pip treats every index alike, so do this only if the packages below come from PyPI: not if a "
+        # 1. A private index (PIP_CAVEAT). --fix says "the packages below" of the lines it prints; the page says "the
+        # packages in the table", which is above the how-to now.
+        self.assertIn("pip treats every index alike, so do this only if the packages in the table come from PyPI: not if a "
                       "private index (set in pip.conf, say) has packages of the same names.", text)
         # 2. Hash-pinned requirements (HASHES_HOW): on the package's existing line, keeping its hashes, never a line of
         # its own; and where the full sha256 is.
@@ -1111,6 +1112,7 @@ class PageOrder(unittest.TestCase):
         self.assertLess(main.index('<h2 id="published_wheels">'), main.index("<h2>How to use it</h2>"))
         self.assertNotIn('class="eyebrow"', page)
         self.assertNotIn("wheelgap tracker</a>", page)
+        self.assertNotIn(" below", page.split('<h2 id="published_wheels">', 1)[1].split('<h2 id="how_made">', 1)[0])
         # The eyebrow's link to the source and threat model moved into the intro; every anchor is still there.
         self.assertIn('<a href="https://github.com/wheelgap/wheels">source and threat model</a>', main)
         for anchor in ("published_wheels", "report_a_problem", "how_made", "tiktoken"):
