@@ -322,7 +322,7 @@ class Index(unittest.TestCase):
             with self.subTest(bad):
                 self.assertEqual(build_gap_index.bundled(wheel(recipes=bad)), "")
                 page = (self.build([wheel(recipes=bad)]) / "index.html").read_text()
-                self.assertNotIn("bundles", page.split('id="published_wheels"', 1)[1])
+                self.assertNotIn("bundles", page.split('id="published_wheels"', 1)[1].split("</table>", 1)[0])
                 self.assertNotIn("<script", page)
                 self.assertNotIn("<img", page)
 
@@ -676,7 +676,13 @@ class Index(unittest.TestCase):
         self.assertIn('<a href="https://wheelgap.github.io/wheelgap/cli/#fix"><code>--fix</code></a>', how)
         self.assertIn("names an upgrade to an official release first, where a newer release has the wheel. Where none "
                       "has, or if you can't upgrade, it says which gaps a wheel here fills", text)
-        self.assertIn("Or by hand. With pip, add this index next to PyPI:", text)
+        self.assertIn("Or by hand, with the tool you use:", text)
+        # Each tool's steps are folded, but on the page (--fix's output links here), each with an anchor.
+        for anchor, tool in (("use_pip", "With pip"), ("use_uv", "With uv"),
+                             ("use_other_lockfiles", "With Poetry, PDM and other lockfiles"),
+                             ("use_updates", "Updates and newer releases")):
+            self.assertIn(f'<details class="fold" id="{anchor}">\n        <summary><h3>{tool}</h3></summary>', how)
+        self.assertIn("Add this index next to PyPI:", text)
         self.assertNotIn("not in a release yet", page)
         self.assertNotIn("on its main branch", page)
         # The README says the same.
@@ -1093,3 +1099,19 @@ class FetchPyPI(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 3)
         got, urlopen = self.fetch(OSError("down"), self.answer())
         self.assertEqual(got, [])
+
+
+class PageOrder(unittest.TestCase):
+    def test_the_table_comes_right_after_the_intro_and_the_old_eyebrow_is_gone(self):
+        page = build_gap_index.human_page(build_gap_index.projects([wheel()]))
+        main = page.split("<main", 1)[1]
+        # The intro (the lede, then the one paragraph saying the wheels are unofficial), then the table.
+        self.assertLess(main.index("These wheels are unofficial."), main.index('<h2 id="published_wheels">'))
+        self.assertEqual(main.count("<p>", 0, main.index('<h2 id="published_wheels">')), 1)
+        self.assertLess(main.index('<h2 id="published_wheels">'), main.index("<h2>How to use it</h2>"))
+        self.assertNotIn('class="eyebrow"', page)
+        self.assertNotIn("wheelgap tracker</a>", page)
+        # The eyebrow's link to the source and threat model moved into the intro; every anchor is still there.
+        self.assertIn('<a href="https://github.com/wheelgap/wheels">source and threat model</a>', main)
+        for anchor in ("published_wheels", "report_a_problem", "how_made", "tiktoken"):
+            self.assertEqual(page.count(f'id="{anchor}"'), 1, anchor)
