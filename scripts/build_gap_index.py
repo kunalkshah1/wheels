@@ -554,22 +554,30 @@ def human_page(
 <body>
 {SITE_HEADER}
   <header class="wrap" id="page_content">
-    <p class="eyebrow"><a href="/tracker/">wheelgap tracker</a> · <a href="https://github.com/wheelgap/wheels">source and threat model</a></p>
     <h1>Gap wheels</h1>
     <p class="lede">Some popular Python packages don't have a wheel on PyPI yet for Windows on ARM, for free-threaded Python 3.14t, for Alpine Linux on ARM or for Python 3.15. When that happens pip tries to build them from source, which needs Rust or a C compiler and often fails. These are the missing wheels. {count} so far.</p>
   </header>
   <main class="wrap">
-    <p>These wheels are unofficial. wheelgap builds each one from the sdist PyPI has for that release. The package's maintainers didn't build them and haven't reviewed them. If one doesn't work or looks wrong, <a href="#report_a_problem">report it here</a>, not to the package.</p>
+    <p>These wheels are unofficial. wheelgap builds each one from the sdist PyPI has for that release. The package's maintainers didn't build them and haven't reviewed them. If one doesn't work or looks wrong, <a href="#report_a_problem">report it here</a>, not to the package. How they're built and checked: <a href="#how_made">below</a>, and the <a href="https://github.com/wheelgap/wheels">source and threat model</a>.</p>
+    <section>
+      <h2 id="published_wheels">Published wheels</h2>
+{table}    </section>
     <section>
       <h2>How to use it</h2>
       <p>Let <a href="https://github.com/wheelgap/wheelgap">wheelgap</a> 0.14.0 or later check your requirements file or lockfile:</p>
       <pre><code>uvx wheelgap@latest --fix requirements.txt</code></pre>
       <p>For each gap, <a href="https://wheelgap.github.io/wheelgap/cli/#fix"><code>--fix</code></a> names an upgrade to an official release first, where a newer release has the wheel. Where none has, or if you can't upgrade, it says which gaps a wheel here fills and prints the lines to add for pip or uv.</p>
-      <p>Or by hand. With pip, add this index next to PyPI:</p>
+      <p>Or by hand, with the tool you use:</p>
+      <details class="fold" id="use_pip">
+        <summary><h3>With pip</h3></summary>
+      <p>Add this index next to PyPI:</p>
       <pre><code>pip install --extra-index-url {e(INDEX_URL)} PACKAGE</code></pre>
-      <p>Where PyPI is pip's other index, pip still gets everything else from PyPI, and only takes a wheel from here when PyPI doesn't have one for your machine. pip treats every index alike, so do this only if the packages below come from PyPI: not if a private index (set in <code>pip.conf</code>, say) has packages of the same names.</p>
-      <p>If your requirements file pins hashes (<code>--require-hashes</code>), add the wheel's hash to the package's existing requirement line, or pip won't use the wheel: <code>--hash=sha256:…</code>, with the wheel's full sha256, after the hashes the line has (inside its <code>\\</code>-continued block, if it has one), keeping them. On a line of its own, a second requirement for the same package, pip won't use it. The full sha256 is in <a href="data/status.json">status.json</a>, as the <code>sha256</code> of the row whose <code>wheel</code> is the file name. The table below shows only its first 12 characters.</p>
-      <p>With uv, add the index to <code>pyproject.toml</code> and point only the packages you need at it. uv only applies <code>[tool.uv.sources]</code> to your direct dependencies, so if a package comes in through another one (tokenizers through transformers, say), add it to <code>dependencies</code> as well:</p>
+      <p>Where PyPI is pip's other index, pip still gets everything else from PyPI, and only takes a wheel from here when PyPI doesn't have one for your machine. pip treats every index alike, so do this only if the packages in the table come from PyPI: not if a private index (set in <code>pip.conf</code>, say) has packages of the same names.</p>
+      <p>If your requirements file pins hashes (<code>--require-hashes</code>), add the wheel's hash to the package's existing requirement line, or pip won't use the wheel: <code>--hash=sha256:…</code>, with the wheel's full sha256, after the hashes the line has (inside its <code>\\</code>-continued block, if it has one), keeping them. On a line of its own, a second requirement for the same package, pip won't use it. The full sha256 is in <a href="data/status.json">status.json</a>, as the <code>sha256</code> of the row whose <code>wheel</code> is the file name. The table above shows only its first 12 characters.</p>
+      </details>
+      <details class="fold" id="use_uv">
+        <summary><h3>With uv</h3></summary>
+      <p>Add the index to <code>pyproject.toml</code> and point only the packages you need at it. uv only applies <code>[tool.uv.sources]</code> to your direct dependencies, so if a package comes in through another one (tokenizers through transformers, say), add it to <code>dependencies</code> as well:</p>
       <pre><code>[[tool.uv.index]]
 name = "wheelgap"
 url = "{e(INDEX_URL)}"
@@ -579,12 +587,19 @@ explicit = true
 tokenizers = {{ index = "wheelgap" }}</code></pre>
       <p>Then run <code>uv lock</code>. If <code>pyproject.toml</code> already has a <code>[tool.uv.sources]</code> table, add the package's line to it instead of a second one.</p>
       <p>uv takes all of a package's files from one index, so each package's page here lists every file PyPI has for it too, with PyPI's own links and hashes, plus our wheel. Everything else still comes from PyPI. <code>uv pip install --extra-index-url {e(INDEX_URL)} PACKAGE</code> works too.</p>
+      </details>
+      <details class="fold" id="use_other_lockfiles">
+        <summary><h3>With Poetry, PDM and other lockfiles</h3></summary>
       <p>Other lockfiles (Poetry, PDM and the like) pin each file, so add <code>{e(INDEX_URL)}</code> as an index (for these packages only, if the tool allows it) where that lockfile is made, then lock again. An index that isn't limited to these packages has the same risk as with pip: don't add it if a private index has packages of the same names.</p>
+      </details>
+      <details class="fold" id="use_updates">
+        <summary><h3>Updates and newer releases</h3></summary>
       <p>The PyPI part of the list is refreshed every hour, so with uv a release uploaded in the last hour may not show up yet for these packages. If PyPI can't be read, the index isn't updated at all, rather than going up with files missing. The pages are plain HTML, which has no upload times, so uv's <code>exclude-newer</code> finds no files for these packages here.</p>
       <p>Each wheel is for one release. If a newer release comes out without a wheel, pip or uv will try to build that one instead. Add <code>--prefer-binary</code> (pip) to keep using the wheel here. When the release ships its own wheel for the same platform, ours drops out of the index.</p>
+      </details>
     </section>
     <section>
-      <h2>How they're made</h2>
+      <h2 id="how_made">How they're made</h2>
       <ul>
         <li>Built from the source file PyPI has for that release. Its hash is checked against PyPI's. Build tools come from PyPI too.</li>
         <li>Built twice, in two separate GitHub Actions runs. It only goes up if the two builds come out byte for byte the same.</li>
@@ -596,23 +611,20 @@ tokenizers = {{ index = "wheelgap" }}</code></pre>
         <li>Every wheel, its source hash and both build runs are listed in <a href="data/gap-wheels.json">gap-wheels.json</a>; the machine-readable <a href="data/status.json">status.json</a> shows which ones are currently in the index, yanked or withdrawn. New wheels are announced in an <a href="feed.xml">Atom feed</a>.</li>
       </ul>
       <p>One thing to know: a wheel here is only as safe as the source it was built from. Installing the package the normal way runs the same code. Only packages with an OSI-approved licence (or the PSF licence Python uses) go up. Some Windows wheels also carry Microsoft's Visual C++ runtime DLLs (in a <code>.libs</code> folder), redistributed under Visual Studio's terms, as many wheels on PyPI do.</p>
-      <p>The platforms: Windows on ARM for Python 3.14 and 3.14t, Windows x64 for Python 3.15, Linux x86_64 (glibc 2.28 or newer: <code>manylinux_2_28</code>) for Python 3.14t and 3.15, and Alpine Linux on ARM (<code>musllinux_1_2</code>) for Python 3.14. Every wheel goes up only after a wheelgap maintainer approves a publish run that includes it; the table below shows which are here.</p>
+      <p>The platforms: Windows on ARM for Python 3.14 and 3.14t, Windows x64 for Python 3.15, Linux x86_64 (glibc 2.28 or newer: <code>manylinux_2_28</code>) for Python 3.14t and 3.15, and Alpine Linux on ARM (<code>musllinux_1_2</code>) for Python 3.14. Every wheel goes up only after a wheelgap maintainer approves a publish run that includes it; the table above shows which are here.</p>
     </section>
     <section>
       <h2 id="report_a_problem">Problems with a wheel</h2>
       <p>These wheels come from wheelgap, not from the package's maintainers, so a problem with one belongs here, not in the package's issue tracker.</p>
       <ul>
-        <li>If a wheel doesn't install, doesn't import or fails when you use it, fill in the <a href="{e(BROKEN_WHEEL_URL)}">broken-wheel form</a>. The "report" link in a wheel's row below opens the form with its file name filled in.</li>
+        <li>If a wheel doesn't install, doesn't import or fails when you use it, fill in the <a href="{e(BROKEN_WHEEL_URL)}">broken-wheel form</a>. The "report" link in a wheel's row above opens the form with its file name filled in.</li>
         <li>If a wheel looks unsafe or tampered with, <a href="{e(ADVISORY_URL)}">report it privately</a>, never in a public issue. A wheel reported this way is taken down first and investigated after: it's removed from the index and the release while we look.</li>
       </ul>
     </section>
     <section>
       <h2>If it's your package</h2>
-      <p>These are meant as a stopgap until your release ships its own wheel. Once it does, ours drops out of the index within the hour, and the table below says so. If you'd rather we didn't host any wheels for your project, <a href="{e(OPT_OUT_URL)}">open an opt-out issue</a> and they come down, and later batches skip it. Each row below links to both build runs if you want to see the build that worked.</p>
+      <p>These are meant as a stopgap until your release ships its own wheel. Once it does, ours drops out of the index within the hour, and the table above says so. If you'd rather we didn't host any wheels for your project, <a href="{e(OPT_OUT_URL)}">open an opt-out issue</a> and they come down, and later batches skip it. Each row of the table links to both build runs if you want to see the build that worked.</p>
     </section>
-    <section>
-      <h2 id="published_wheels">Published wheels</h2>
-{table}    </section>
   </main>
 {SITE_FOOTER}
 </body>
