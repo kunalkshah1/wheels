@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import html
 import http.client
 import json
@@ -58,6 +59,11 @@ OPT_OUT_URL = (
 # site/brand.css, which the build copies next to the page. A copy of wheelgap/tracker's
 # scripts/build_campaigns.py site_bar("wheels") and footer(): change them there first, then here.
 BRAND_CSS = Path(__file__).resolve().parent.parent / "site" / "brand.css"
+# The tracker's stylesheet, which the page links across the site. GitHub Pages lets a browser reuse a file for 10
+# minutes, so the page links each stylesheet as `?v=` and the first 10 hex of its sha256: a changed file gets a URL no
+# browser has cached, and new HTML never meets an old stylesheet. For style.css that's the hash of the copy the tracker
+# serves when the page is built (hourly), or no version if it can't be read.
+TRACKER_CSS = f"{TRACKER}style.css"
 SITE_HEADER = """  <a class="wg-skip" href="#page_content">Skip to content</a>
   <header class="wg-header">
     <div class="wg-bar">
@@ -92,6 +98,22 @@ SITE_FOOTER = """  <footer class="wg-footer">
 # GitHub's private report for one that looks unsafe (SECURITY.md).
 BROKEN_WHEEL_URL = "https://github.com/wheelgap/wheels/issues/new?template=broken-wheel.yml"
 ADVISORY_URL = "https://github.com/wheelgap/wheels/security/advisories/new"
+
+
+def asset_version(data: bytes) -> str:
+    """The ?v= of a stylesheet: the first 10 hex of its sha256."""
+    return hashlib.sha256(data).hexdigest()[:10]
+
+
+def fetch_tracker_css() -> bytes | None:
+    """The tracker's style.css as it's served now, or None (with a warning) if it can't be read."""
+    req = urllib.request.Request(TRACKER_CSS, headers={"User-Agent": "wheelgap-wheels-index"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read()
+    except (OSError, http.client.HTTPException) as exc:
+        print(f"::warning::gap wheels: {TRACKER_CSS} can't be read, so the page links it without a version: {exc!r}")
+        return None
 
 
 def report_url(wheel: str) -> str:
@@ -476,10 +498,11 @@ def human_page(
     gone: dict[tuple[str, str], str] | None = None,
     requests: dict[str, dict[str, str]] | None = None,
     yanked: dict[tuple[str, str], str] | None = None,
+    tracker_css: bytes | None = None,
 ) -> str:
     """The page. `gone`: why a wheel isn't in the index, and `yanked`: PyPI's reason ("" when it gave none) for a
     wheel that is in the index but whose release PyPI has yanked, both by (project, wheel file name) as build() keys
-    them."""
+    them. `tracker_css`: the tracker's style.css as served, for its ?v= (none without it)."""
     gone = gone or {}
     requests = requests or {}
     yanked = yanked or {}
@@ -523,7 +546,7 @@ def human_page(
                 f"<td>{e(str(w.get('verified') or ''))}</td><td>{links}</td>"
                 f'<td><a href="{e(RELEASE_URL + w["wheel"])}" aria-label="wheel {e(w["wheel"])}">wheel</a>'
                 f'<br><small title="{e(w["sha256"])}">{e(w["sha256"][:12])}</small>{library}{report}</td>'
-                f"<td>{install}</td>"
+                f'<td class="install">{install}</td>'
                 f"<td>{e(state)}</td></tr>"
             )
     count = sum(len(v) for v in by_project.values()) - len(gone)
@@ -538,6 +561,7 @@ def human_page(
         if rows
         else '        <p class="note">No wheels published yet.</p>\n'
     )
+    style_href = "/tracker/style.css" + (f"?v={asset_version(tracker_css)}" if tracker_css is not None else "")
     summary = "Wheels PyPI doesn't have yet, for Windows and Linux on new Pythons (3.14, 3.14t, 3.15). Each one is built twice and only goes up if both builds match."
     return f"""<!doctype html>
 <html lang="en">
@@ -548,8 +572,13 @@ def human_page(
   <title>Gap wheels · wheelgap tracker</title>
   <meta name="description" content="{e(summary)}">
   <link rel="canonical" href="{e(BASE_URL)}">
-  <link rel="stylesheet" href="brand.css">
-  <link rel="stylesheet" href="/tracker/style.css">
+  <link rel="stylesheet" href="brand.css?v={asset_version(BRAND_CSS.read_bytes())}">
+  <link rel="stylesheet" href="{e(style_href)}">
+  <style>
+    /* The install command's column keeps room for the command in a few lines; without it, on a phone the table
+       squeezed it to a few characters a line and every row was hundreds of pixels tall. */
+    .matrix td.install {{ min-width: 18em; }}
+  </style>
   <link rel="icon" href="/tracker/favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="application/atom+xml" href="feed.xml" title="New gap wheels">
 </head>
@@ -635,11 +664,17 @@ tokenizers = {{ index = "wheelgap" }}</code></pre>
 
 
 def build(
-    index_path: Path, site: Path, fetch: Callable[[str], list] = fetch_pypi, *, omit_failing: bool = False
+    index_path: Path,
+    site: Path,
+    fetch: Callable[[str], list] = fetch_pypi,
+    *,
+    omit_failing: bool = False,
+    tracker_css: bytes | None = None,
 ) -> int:
     """Write the site. A project PyPI can't be read for stops the build (nothing written, exit 1), or with
     `omit_failing` is left out of the index (a warning, exit 0): for a deploy a maintainer started, such as a
-    takedown, which mustn't wait on PyPI."""
+    takedown, which mustn't wait on PyPI. `tracker_css`: the tracker's style.css as served (main() reads it), for the
+    page's link to it."""
     data = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else {"wheels": []}
     wheels = data.get("wheels") if isinstance(data, dict) and isinstance(data.get("wheels"), list) else []
     by_project = projects(wheels)
@@ -689,7 +724,7 @@ def build(
         (simple / project).mkdir(exist_ok=True)
         (simple / project / "index.html").write_text(simple_page(f"Links for {project}", links), encoding="utf-8")
     requests = read_requests(index_path.parent / "gap-wheel-requests.json")
-    (site / "index.html").write_text(human_page(by_project, gone, requests, yanked), encoding="utf-8")
+    (site / "index.html").write_text(human_page(by_project, gone, requests, yanked, tracker_css), encoding="utf-8")
     (site / "brand.css").write_bytes(BRAND_CSS.read_bytes())
     (site / "data").mkdir(exist_ok=True)
     (site / "data" / "gap-wheels.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
@@ -731,7 +766,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("site", type=Path)
     parser.add_argument("--omit-failing", action="store_true", help="leave out projects PyPI can't be read for")
     args = parser.parse_args(argv)
-    return build(args.index, args.site, omit_failing=args.omit_failing)
+    return build(args.index, args.site, omit_failing=args.omit_failing, tracker_css=fetch_tracker_css())
 
 if __name__ == "__main__":
     sys.exit(main())
