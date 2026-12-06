@@ -22,16 +22,6 @@ REQUESTS = ROOT / "gap-wheel-requests.json"
 OPTOUT = ROOT / "gap-wheels-optout.txt"
 
 
-def test_gap_wheel_request_lists_every_build_target():
-    form = ROOT.parent / ".github" / "ISSUE_TEMPLATE" / "gap-wheel-request.yml"
-    lines = form.read_text(encoding="utf-8").splitlines()
-    target = lines.index("    id: target")
-    options = lines.index("      options:", target) + 1
-    end = lines.index("    validations:", options)
-    labels = [line.removeprefix("        - ") for line in lines[options:end]]
-    assert labels.pop() == "Another platform or Python"
-    assert sorted(label.rsplit("(", 1)[-1].removesuffix(")") for label in labels) == sorted(build_lab.TARGETS)
-
 ENTRY_KEYS = {
     "name", "version", "target", "wheel", "sha256", "sdist", "sdist_sha256",
     "builds", "licence", "requires_python", "verified", "batch", "published", "publish_run",
@@ -416,3 +406,14 @@ class PublishedData(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_gap_wheel_request_lists_every_build_target():
+    form = ROOT.parent / ".github" / "ISSUE_TEMPLATE" / "gap-wheel-request.yml"
+    lines = form.read_text(encoding="utf-8").splitlines()
+    target = lines.index("    id: target")
+    options = lines.index("      options:", target) + 1
+    end = lines.index("    validations:", options)
+    labels = [line.removeprefix("        - ") for line in lines[options:end]]
+    assert labels.pop() == "Another platform or Python"
+    assert sorted(label.rsplit("(", 1)[-1].removesuffix(")") for label in labels) == sorted(build_lab.TARGETS)
