@@ -404,10 +404,6 @@ class PublishedData(unittest.TestCase):
                 excluding_clause(value, py314)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 def test_gap_wheel_request_lists_every_build_target():
     form = ROOT.parent / ".github" / "ISSUE_TEMPLATE" / "gap-wheel-request.yml"
     lines = form.read_text(encoding="utf-8").splitlines()
@@ -417,3 +413,7 @@ def test_gap_wheel_request_lists_every_build_target():
     labels = [line.removeprefix("        - ") for line in lines[options:end]]
     assert labels.pop() == "Another platform or Python"
     assert sorted(label.rsplit("(", 1)[-1].removesuffix(")") for label in labels) == sorted(build_lab.TARGETS)
+
+
+if __name__ == "__main__":
+    unittest.main()
